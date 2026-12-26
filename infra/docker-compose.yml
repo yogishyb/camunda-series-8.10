@@ -1,0 +1,193 @@
+name: camunda-series8-10
+services:
+  camunda-8-kafka:
+    image: confluentinc/cp-kafka:7.9.0
+    ports: ["127.0.0.1:9092:9092"]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@camunda-8-kafka:29093
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,HOST://0.0.0.0:9092,CONTROLLER://camunda-8-kafka:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://camunda-8-kafka:29092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["camunda-series8-kafka-data:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server camunda-8-kafka:29092 --list >/dev/null"]
+      interval: 10s
+      timeout: 8s
+      retries: 20
+
+  kafbat:
+    image: ghcr.io/kafbat/kafka-ui:v1.2.0
+    depends_on:
+      camunda-8-kafka:
+        condition: service_healthy
+    ports: ["127.0.0.1:8085:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: camunda-8-kafka:29092
+
+
+  camunda-8-elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    ports:
+      - "9200:9200"
+    volumes:
+      - camunda-series8-elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          curl -fsS
+          'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'
+          > /dev/null
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+
+#  kibana:
+#    image: docker.elastic.co/kibana/kibana:8.17.0
+#    container_name: kibana
+#    environment:
+#      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+#    ports:
+#      - "5601:5601"
+#    depends_on:
+#      elasticsearch-init:
+#        condition: service_completed_successfully
+
+#  otel-collector:
+#    image: otel/opentelemetry-collector-contrib:0.120.0
+#    container_name: otel-collector
+#    command:
+#      - "--config=/etc/otelcol-contrib/config.yaml"
+#    volumes:
+#      - ./otel-collector-config.yml:/etc/otelcol-contrib/config.yaml:ro
+#    ports:
+#      - "4317:4317"
+#      - "4318:4318"
+#    depends_on:
+#      elasticsearch-init:
+#        condition: service_completed_successfully
+#    restart: unless-stopped
+#  jaeger:
+#    image: jaegertracing/all-in-one:1.76.0
+#    restart: unless-stopped
+#    environment:
+#      COLLECTOR_OTLP_ENABLED: "true"
+#      SPAN_STORAGE_TYPE: elasticsearch
+#      ES_SERVER_URLS: http://elasticsearch:9200
+#    ports:
+#      - "16686:16686"
+#    depends_on:
+#      - elasticsearch
+
+  camunda:
+    image: camunda/camunda:8.10.0
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:26500:26500"
+      - "127.0.0.1:8088:8080"
+      - "127.0.0.1:9600:9600"
+
+    environment:
+      # Local development: initialize the administrator automatically.
+      CAMUNDA_SECURITY_AUTHENTICATION_METHOD: BASIC
+      CAMUNDA_SECURITY_AUTHENTICATION_UNPROTECTEDAPI: "true"
+      CAMUNDA_SECURITY_AUTHORIZATIONS_ENABLED: "false"
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_USERNAME: demo
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_PASSWORD: demo
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_NAME: Demo Administrator
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_EMAIL: demo@example.com
+      CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_ADMIN_USERS_0: demo
+
+      CAMUNDA_DATA_SECONDARYSTORAGE_TYPE: elasticsearch
+      CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL: http://camunda-8-elasticsearch:9200
+
+      ZEEBE_BROKER_CLUSTER_CLUSTERSIZE: 1
+      ZEEBE_BROKER_CLUSTER_PARTITIONSCOUNT: 1
+      ZEEBE_BROKER_CLUSTER_REPLICATIONFACTOR: 1
+
+      #      JAVA_TOOL_OPTIONS: "-javaagent:/agents/opentelemetry-javaagent.jar"
+
+      OTEL_SERVICE_NAME: camunda-orchestration
+
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+
+      OTEL_TRACES_SAMPLER: always_on
+
+      OTEL_PROPAGATORS: tracecontext,baggage
+      OTEL_INSTRUMENTATION_NETTY_ENABLED: "false"
+
+    volumes:
+      - camunda-series8-camunda-data:/usr/local/zeebe/data
+    #      - otel-agent-data:/agents:ro
+    depends_on:
+      camunda-8-elasticsearch:
+        condition: service_healthy
+      #      otel-agent-init:
+      #        condition: service_completed_successfully
+#      otel-collector:
+#        condition: service_started
+#  otel-agent-init:
+#    image: curlimages/curl:8.12.1
+#    profiles:
+#      - disabled
+#    user: "0:0"
+#    restart: "no"
+#    environment:
+#      OTEL_AGENT_VERSION: "2.13.0"
+#    volumes:
+#      - otel-agent-data:/agents
+#    entrypoint: [ "/bin/sh", "-c" ]
+#    command:
+#      - |
+#        set -e
+#
+#        if [ -s /agents/opentelemetry-javaagent.jar ] &&
+#           [ -f /agents/.version ] &&
+#           [ "$$(cat /agents/.version)" = "$${OTEL_AGENT_VERSION}" ]; then
+#          echo "OpenTelemetry agent already downloaded"
+#          exit 0
+#        fi
+#
+#        echo "Downloading OpenTelemetry Java Agent..."
+#
+#        curl --fail --location --retry 3 \
+#          "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v$${OTEL_AGENT_VERSION}/opentelemetry-javaagent.jar" \
+#          -o /agents/opentelemetry-javaagent.jar.tmp
+#
+#        chmod 644 /agents/opentelemetry-javaagent.jar.tmp
+#
+#        mv /agents/opentelemetry-javaagent.jar.tmp \
+#           /agents/opentelemetry-javaagent.jar
+#
+#        echo "$${OTEL_AGENT_VERSION}" > /agents/.version
+#
+#        echo "Download completed"
+volumes:
+  camunda-series8-kafka-data:
+  camunda-series8-elasticsearch-data:
+  camunda-series8-camunda-data:
+#  otel-agent-data:
