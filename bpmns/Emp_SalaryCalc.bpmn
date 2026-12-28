@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_0oi53ra" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.52.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:process id="Process_0bsrvtw" name="EMPLOYEE_SALARY_CALCULATOR_WF" isExecutable="true">
+    <bpmn:startEvent id="Event_1voh29f">
+      <bpmn:outgoing>Flow_0upfef7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_1l2om23</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:scriptTask id="Activity_05w9kqc" name="calculator task">
+      <bpmn:extensionElements>
+        <zeebe:script expression="=context merge([employee,{&#34;annualSalary&#34;: employee.salary * 12}])" resultVariable="employee" />
+        <zeebe:ioMapping>
+          <zeebe:output source="=remoe" target="OutputVariable_2elke5g" />
+          <zeebe:output target="OutputVariable_2b8328v" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1l2om23</bpmn:incoming>
+      <bpmn:outgoing>Flow_191jfax</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:sequenceFlow id="Flow_0upfef7" sourceRef="Event_1voh29f" targetRef="Activity_1pz3hy2" />
+    <bpmn:scriptTask id="Activity_1pz3hy2" name="getTransactions">
+      <bpmn:extensionElements>
+        <zeebe:script expression="=context put(status, &#34;fraud&#34;, &#10;  &#10;&#10;&#10;{&#10;      &#34;id&#34;: &#34;T1&#34;,&#10;      &#34;amount&#34;: 75000,&#10;      &#34;status&#34;: &#34;SUCCESS&#34;&#10;   }&#10; &#10;&#10;)" resultVariable="transactions" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0upfef7</bpmn:incoming>
+      <bpmn:outgoing>Flow_1lai6e5</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:endEvent id="Event_10a3bix">
+      <bpmn:incoming>Flow_0tti7k1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1lai6e5" sourceRef="Activity_1pz3hy2" targetRef="Gateway_05y2zdo" />
+    <bpmn:sequenceFlow id="Flow_1l2om23" sourceRef="Event_1voh29f" targetRef="Activity_05w9kqc" />
+    <bpmn:sequenceFlow id="Flow_191jfax" sourceRef="Activity_05w9kqc" targetRef="Gateway_05y2zdo" />
+    <bpmn:sequenceFlow id="Flow_0tti7k1" sourceRef="Gateway_05y2zdo" targetRef="Event_10a3bix" />
+    <bpmn:parallelGateway id="Gateway_05y2zdo">
+      <bpmn:incoming>Flow_1lai6e5</bpmn:incoming>
+      <bpmn:incoming>Flow_191jfax</bpmn:incoming>
+      <bpmn:outgoing>Flow_0tti7k1</bpmn:outgoing>
+    </bpmn:parallelGateway>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_0bsrvtw">
+      <bpmndi:BPMNShape id="Event_1voh29f_di" bpmnElement="Event_1voh29f">
+        <dc:Bounds x="152" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0z0pz5k_di" bpmnElement="Activity_1pz3hy2">
+        <dc:Bounds x="260" y="250" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1m0j9fb_di" bpmnElement="Activity_05w9kqc">
+        <dc:Bounds x="290" y="120" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_10a3bix_di" bpmnElement="Event_10a3bix">
+        <dc:Bounds x="602" y="252" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_10g861b_di" bpmnElement="Gateway_05y2zdo">
+        <dc:Bounds x="475" y="265" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_0upfef7_di" bpmnElement="Flow_0upfef7">
+        <di:waypoint x="188" y="280" />
+        <di:waypoint x="234" y="280" />
+        <di:waypoint x="234" y="290" />
+        <di:waypoint x="260" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1l2om23_di" bpmnElement="Flow_1l2om23">
+        <di:waypoint x="188" y="280" />
+        <di:waypoint x="239" y="280" />
+        <di:waypoint x="239" y="130" />
+        <di:waypoint x="290" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1lai6e5_di" bpmnElement="Flow_1lai6e5">
+        <di:waypoint x="360" y="290" />
+        <di:waypoint x="475" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_191jfax_di" bpmnElement="Flow_191jfax">
+        <di:waypoint x="390" y="160" />
+        <di:waypoint x="500" y="160" />
+        <di:waypoint x="500" y="265" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0tti7k1_di" bpmnElement="Flow_0tti7k1">
+        <di:waypoint x="525" y="290" />
+        <di:waypoint x="564" y="290" />
+        <di:waypoint x="564" y="270" />
+        <di:waypoint x="602" y="270" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
